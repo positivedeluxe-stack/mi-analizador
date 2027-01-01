@@ -78,12 +78,12 @@ else:
         if st.button("Cargar estadisticas del partido", use_container_width=True):
             re, md = racha_derrota(eqs[se]["id"], fin)
             rr, _ = racha_derrota(eqs[sr]["id"], fin)
-    st.session_state["eq_a_nom"] = se
-    st.session_state["eq_b_nom"] = sr
-    st.session_state["max_derrota_a"] = re
-    st.session_state["max_derrota_b"] = rr
-    st.session_state.update(nombre=f"{se} vs {sr}", nivel_eq=eqs[se]["pts_p"], nivel_ri=eqs[sr]["pts_p"], forma_eq=re, forma_ri=rr, max_derrota=md)
-    st.success(f"Datos cargados para {se} vs {sr}")
+            st.session_state["eq_a_nom"] = se
+            st.session_state["eq_b_nom"] = sr
+            st.session_state["max_derrota_a"] = re
+            st.session_state["max_derrota_b"] = rr
+            st.session_state.update(nombre=f"{se} vs {sr}", nivel_eq=eqs[se]["pts_p"], nivel_ri=eqs[sr]["pts_p"], forma_eq=re, forma_ri=rr, max_derrota=md)
+            st.success(f"Datos cargados para {se} vs {sr}")
     except Exception as e:
         st.error(f"No se pudo consultar la API: {e}")
 nombre = st.text_input("Partido", key="nombre", placeholder="Ej: Leeds United vs Everton")
