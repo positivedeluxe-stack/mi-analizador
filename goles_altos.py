@@ -47,6 +47,22 @@ def resumen_equipo(tid, partidos):
   )
 
 
+def peor_derrota(tid, partidos):
+  peor = 0
+  for m in partidos or []:
+    h, a = m["homeTeam"]["id"], m["awayTeam"]["id"]
+    if tid not in (h, a):
+      continue
+    ft = m.get("score", {}).get("fullTime", {})
+    gh, ga = ft.get("home"), ft.get("away")
+    if gh is None or ga is None:
+      continue
+    dif = (ga - gh) if tid == h else (gh - ga)
+    if dif > peor:
+      peor = dif
+  return int(peor)
+
+
 def mostrar(bt, bc, ne, nr, fe, fr, eqs=None, fin=None, se=None, sr=None):
   st.subheader("7. Goles (OVER Mas de 2.5 o UNDER Menos de 2.5)")
   hay_api = bool(eqs and fin and se in eqs and sr in eqs)
@@ -150,117 +166,100 @@ def mostrar(bt, bc, ne, nr, fe, fr, eqs=None, fin=None, se=None, sr=None):
       )
 
   st.divider()
-  st.subheader("Ajuste automatico de Handicap")
+  st.subheader("Ajuste automatico de Handicap 1x2 (enteros)")
 
   eq_nom = se if se else "Tu equipo"
   ri_nom = sr if sr else "Rival"
-
   ae, de = (gfl, gcl) if cond == "Local" else (gfv, gcv)
   ar, dr = (rgfv, rgcv) if cond == "Local" else (rgfl, rgcl)
   esp_eq = round((ae + dr) / 2.0, 2)
   esp_ri = round((ar + de) / 2.0, 2)
-  dif_esp = round(esp_eq - esp_ri, 2)
-
-  if dif_esp >= 1.20:
-    lado_auto, lin_auto = eq_nom, -1.5
-    alt_txt = f"Alternativa para el no favorito: {ri_nom} +2.0 o +2.5"
-  elif dif_esp >= 0.60:
-    lado_auto, lin_auto = eq_nom, -1.0
-    alt_txt = f"Alternativa para el no favorito: {ri_nom} +1.5"
-  elif dif_esp > -0.40:
-    lado_auto, lin_auto = eq_nom, 1.0
-    alt_txt = f"Partido parejo: tambien aplica {ri_nom} +1.0"
-  elif dif_esp > -1.10:
-    lado_auto, lin_auto = eq_nom, 1.5
-    alt_txt = f"Rival ligeramente arriba ({ri_nom})"
-  else:
-    lado_auto, lin_auto = eq_nom, 2.0
-    alt_txt = f"Rival muy superior ({ri_nom}): revisa +2.0 o +2.5"
-
-  max_der_api = 0
-  if hay_api:
-    tid_lado = eqs[lado_auto]["id"]
-    for m in fin:
-      h, a = m["homeTeam"]["id"], m["awayTeam"]["id"]
-      if tid_lado not in (h, a):
-        continue
-      ft = m.get("score", {}).get("fullTime", {})
-      gh, ga = ft.get("home"), ft.get("away")
-      if gh is None or ga is None:
-        continue
-      dif = (ga - gh) if tid_lado == h else (gh - ga)
-      if dif > max_der_api:
-        max_der_api = dif
-
-  if lin_auto > 0 and max_der_api >= lin_auto:
-    lin_auto = min(2.5, float(max_der_api) + 0.5)
+  dif_eq = round(esp_eq - esp_ri, 2)
 
   partido_key = f"{eq_nom}_{ri_nom}_{cond}"
-  opciones = [-2.0, -1.5, -1.0, 1.0, 1.5, 2.0, 2.5, 3.0]
-  idx_auto = opciones.index(lin_auto) if lin_auto in opciones else 4
-
-  st.info(
-      f"Sugerencia automatica: **{lado_auto} {lin_auto:+g}** "
-      f"(goles esperados: {eq_nom} {esp_eq} vs {ri_nom} {esp_ri}, dif {dif_esp:+.2f})."
-      f" {alt_txt}."
-  )
-
   dest = st.radio(
       "Equipo al que aplicas el handicap",
       [eq_nom, ri_nom],
       horizontal=True,
-      key=f"h_dest_{partido_key}",
+      key=f"h1x2_dest_{partido_key}",
   )
+
+  dif_dest = dif_eq if dest == eq_nom else -dif_eq
+  max_der_api = (
+      peor_derrota(eqs[dest]["id"], fin) if hay_api and dest in eqs else 0
+  )
+
+  opciones = [-3, -2, -1, 1, 2, 3]
+  if dif_dest >= 1.25:
+    lin_auto = -2
+  elif dif_dest >= 0.45:
+    lin_auto = -1
+  elif dif_dest >= -0.60:
+    lin_auto = 1
+  elif dif_dest >= -1.40:
+    lin_auto = 2
+  else:
+    lin_auto = 3
+
+  if lin_auto > 0 and max_der_api >= lin_auto:
+    lin_auto = min(3, max_der_api + 1)
+
+  idx_auto = opciones.index(lin_auto)
+  st.info(
+      f"Sugerencia 1x2 para **{dest}**: **{dest} {lin_auto:+d}** "
+      f"(diferencia esperada para {dest}: {dif_dest:+.2f} goles; peor derrota: {max_der_api})."
+  )
+
+  dest_key = f"{partido_key}_{dest}"
   h1, h2 = st.columns(2)
   h_lin = h1.selectbox(
-      f"Linea de handicap para {dest}",
+      f"Linea 1x2 para {dest}",
       opciones,
       index=idx_auto,
-      format_func=lambda v: f"{v:+g}",
-      key=f"h_lin_{partido_key}",
+      format_func=lambda v: f"{v:+d}",
+      key=f"h1x2_lin_{dest_key}",
   )
   h_cuota = h2.number_input(
-      f"Cuota para {dest} {h_lin:+g}",
+      f"Cuota para {dest} {h_lin:+d}",
       1.01,
-      value=1.75,
+      value=1.91,
       step=0.01,
-      key=f"h_cuota_{partido_key}",
+      key=f"h1x2_cuota_{dest_key}",
   )
   max_der = st.number_input(
       f"Maxima derrota en temporada de {dest} (goles)",
       min_value=0,
-      value=int(max_der_api),
+      value=max_der_api,
       step=1,
-      key=f"h_maxder_{partido_key}",
+      key=f"h1x2_maxder_{dest_key}",
   )
   goleada = st.checkbox(
       "El oponente suele ganar por goleada",
-      key=f"h_gol_{partido_key}",
+      key=f"h1x2_gol_{dest_key}",
   )
 
-  if st.button("Evaluar Handicap", use_container_width=True):
+  if st.button("Evaluar Handicap 1x2", use_container_width=True):
     if bt > 4 or bc > 2:
       st.error(f"BLOQUEADO por bajas ({bt} totales, {bc} clave).")
       return
-    if h_lin > 0 and dest == eq_nom and dif_esp >= 0.60:
+    if h_lin > 0 and dif_dest >= 0.45:
       st.warning(
-          f"LINEA SIN SENTIDO - {dest} sale favorito (dif {dif_esp:+.2f}); "
-          f"un {h_lin:+g} deberia evaluarse en {ri_nom}, o usar linea negativa en {dest}."
+          f"LINEA SIN VALOR TIPICO - {dest} sale arriba ({dif_dest:+.2f}); "
+          f"en 1x2 un +{h_lin} suele pagar muy poco (como 1.06 o 1.24). Revisa {dest} -1 o el +1 del otro equipo."
       )
     elif h_lin > 0 and h_lin <= max_der + (1 if goleada else 0):
-      sug = float(max_der + (1 if goleada else 0) + 0.5)
+      sug = min(3, max_der + (1 if goleada else 0) + 1)
       st.warning(
-          f"AJUSTAR LINEA - {dest} {h_lin:+g} queda corto frente a su peor derrota"
-          f" ({max_der}). Sube al menos a +{sug:g}."
+          f"AJUSTAR LINEA - En 1x2 necesitas ganar el handicap sin empate: "
+          f"{dest} +{h_lin} pierde si cae por {h_lin} o mas goles (peor derrota: {max_der}). Revisa +{sug}."
       )
-    elif h_lin < 0 and dif_esp < abs(h_lin) - 0.35:
+    elif h_lin < 0 and dif_dest < abs(h_lin) + 0.15:
       st.warning(
-          f"RIESGO ALTO - {dest} {h_lin:+g} exige ganar por margen amplio "
-          f"y la ventaja proyectada es {dif_esp:+.2f}."
+          f"EXIGENCIA ALTA - En 1x2, {dest} {h_lin:+d} exige ganar por {abs(h_lin) + 1} o mas goles."
       )
-    elif h_cuota < 1.40:
+    elif h_cuota < 1.45:
       st.warning(
-          f"SIN VALOR - Cuota {h_cuota:.2f} demasiado baja para {dest} {h_lin:+g}."
+          f"CUOTA BAJA - {h_cuota:.2f} ofrece poco margen para {dest} {h_lin:+d}."
       )
     else:
-      st.success(f"PASA HANDICAP - {dest} {h_lin:+g} a cuota {h_cuota:.2f}.")
+      st.success(f"PASA HANDICAP 1x2 - {dest} {h_lin:+d} a cuota {h_cuota:.2f}.")
