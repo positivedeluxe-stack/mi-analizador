@@ -78,8 +78,12 @@ else:
         if st.button("Cargar estadisticas del partido", use_container_width=True):
             re, md = racha_derrota(eqs[se]["id"], fin)
             rr, _ = racha_derrota(eqs[sr]["id"], fin)
-            st.session_state.update(nombre=f"{se} vs {sr}", nivel_eq=eqs[se]["pts_p"], nivel_ri=eqs[sr]["pts_p"], forma_eq=re, forma_ri=rr, max_derrota=md)
-            st.success(f"Datos cargados para {se} vs {sr}")
+    st.session_state["eq_a_nom"] = se
+    st.session_state["eq_b_nom"] = sr
+    st.session_state["max_derrota_a"] = re
+    st.session_state["max_derrota_b"] = rr
+    st.session_state.update(nombre=f"{se} vs {sr}", nivel_eq=eqs[se]["pts_p"], nivel_ri=eqs[sr]["pts_p"], forma_eq=re, forma_ri=rr, max_derrota=md)
+    st.success(f"Datos cargados para {se} vs {sr}")
     except Exception as e:
         st.error(f"No se pudo consultar la API: {e}")
 nombre = st.text_input("Partido", key="nombre", placeholder="Ej: Leeds United vs Everton")
@@ -98,11 +102,67 @@ st.subheader("3. Goles y Handicap")
 g1, g2 = st.columns(2)
 co25 = g1.number_input("Cuota Over 2.5", 1.01, value=1.80, step=0.01)
 cx35 = g2.number_input("Cuota Empate o Menos de 3.5", 1.01, value=1.35, step=0.01)
+
+pe_prev = p80(fe, ne)
+pr_prev = p80(fr, nr)
+eq_a = st.session_state.get("eq_a_nom", "Tu equipo")
+eq_b = st.session_state.get("eq_b_nom", "Rival")
+der_a = int(st.session_state.get("max_derrota_a", st.session_state.get("max_derrota", 0)))
+der_b = int(st.session_state.get("max_derrota_b", 0))
+
+h_dest = st.radio(
+    "Equipo del Handicap 1x2",
+    [eq_a, eq_b],
+    horizontal=True,
+    key=f"h_dest_{eq_a}_{eq_b}",
+)
+dif_h = round((pe_prev - pr_prev) if h_dest == eq_a else (pr_prev - pe_prev), 2)
+der_auto = der_a if h_dest == eq_a else der_b
+
+if dif_h >= 0.70:
+    lin_auto = -2
+elif dif_h >= 0.25:
+    lin_auto = -1
+elif dif_h >= -0.35:
+    lin_auto = 1
+elif dif_h >= -0.85:
+    lin_auto = 2
+else:
+    lin_auto = 3
+
+if lin_auto > 0 and der_auto >= lin_auto:
+    lin_auto = min(3, der_auto + 1)
+
+opciones_h = [-3, -2, -1, 1, 2, 3]
+idx_h = opciones_h.index(lin_auto)
+st.caption(
+    f"Sugerencia 1x2 automatica: {h_dest} {lin_auto:+d} "
+    f"(indice 80/20 dif: {dif_h:+.2f} | peor derrota: {der_auto})"
+)
 h1, h2 = st.columns(2)
-lhc = h1.selectbox("Handicap positivo", [2, 3], index=0)
-chc = h2.number_input("Cuota Handicap positivo", 1.01, value=1.55, step=0.01)
-md = st.number_input("Maxima derrota en temporada (goles)", 0, step=1, key="max_derrota")
+lhc = h1.selectbox(
+    f"Handicap 1x2 ({h_dest})",
+    opciones_h,
+    index=idx_h,
+    format_func=lambda v: f"{v:+d}",
+    key=f"lhc_{eq_a}_{eq_b}_{h_dest}",
+)
+chc = h2.number_input(
+    f"Cuota {h_dest} {lhc:+d}",
+    1.01,
+    value=1.55,
+    step=0.01,
+    key=f"chc_{eq_a}_{eq_b}_{h_dest}",
+)
+md = st.number_input(
+    f"Maxima derrota en temporada de {h_dest} (goles)",
+    0,
+    value=der_auto,
+    step=1,
+    key=f"md_{eq_a}_{eq_b}_{h_dest}",
+)
 rg = st.checkbox("El rival suele ganar por goleada", False)
+
 st.subheader("4. Tarjetas")
 ht_s = st.text_input("Tarjetas totales H2H (coma)", "", placeholder="Ej: 4, 5, 4")
 ae_s = st.text_input("Amarillas recientes equipo (coma)", "", placeholder="Ej: 2, 1, 3")
@@ -142,14 +202,21 @@ if st.button("Analizar partido", type="primary", use_container_width=True):
         st.success(f"PASA - Empate o Menos de 3.5 (cuota {cx35:.2f} con Over 2.5 bajo en {co25:.2f})")
     else:
         st.error("DESCARTADO - Empate o Menos de 3.5 (requiere cuota minima 1.35 y Over 2.5 hasta 1.85)")
-    if not ok:
-        st.error(f"DESCARTADO - Handicap +{lhc} (faltan datos: pulsa Cargar estadisticas del partido)")
+        if not ok:
+        st.error(f"DESCARTADO - {h_dest} {lhc:+d} (faltan datos: pulsa Cargar estadisticas del partido)")
     elif bt > 4 or bc > 2:
-        st.error(f"DESCARTADO - Handicap +{lhc} (BLOQUEADO por bajas: {bt} totales, {bc} clave)")
-    elif chc >= 1.55 and (md < lhc or fe >= 1.60 or not rg):
-        st.success(f"PASA - Handicap +{lhc} (cuota {chc:.2f}, bajas OK y respaldo estadistico)")
+        st.error(f"DESCARTADO - {h_dest} {lhc:+d} (BLOQUEADO por bajas: {bt} totales, {bc} clave)")
+    elif lhc > 0 and dif_h >= 0.25:
+        st.warning(f"SIN VALOR TIPICO - {h_dest} sale arriba ({dif_h:+.2f}); revisa {h_dest} -1 o el +1 del otro equipo")
+    elif lhc > 0 and (md >= lhc or rg):
+        st.warning(f"RIESGO ALTO - En 1x2, {h_dest} {lhc:+d} pierde si cae por {lhc} o mas (peor derrota: {md})")
+    elif lhc < 0 and dif_h < abs(lhc) * 0.35:
+        st.warning(f"EXIGENCIA ALTA - {h_dest} {lhc:+d} pide ganar por {abs(lhc) + 1}+ goles (dif 80/20: {dif_h:+.2f})")
+    elif chc < 1.45:
+        st.warning(f"CUOTA BAJA - {chc:.2f} deja poco margen para {h_dest} {lhc:+d}")
     else:
-        st.error(f"DESCARTADO - Handicap +{lhc} (cuota menor a 1.55 o sin respaldo suficiente)")
+        st.success(f"PASA HANDICAP 1x2 - {h_dest} {lhc:+d} a cuota {chc:.2f}")
+
     ht, ae, ar = nums(ht_s), nums(ae_s), nums(ar_s)
     if bool(ht and ae and ar) and all(x > 3 for x in ht) and all(x >= 1 for x in ae + ar) and 1.19 <= ctj <= 1.25 and eok:
         st.success(f"PASA - Tarjetas mas de 3 (acierto minimo de equilibrio: {round(100 / ctj, 1)}%)")
