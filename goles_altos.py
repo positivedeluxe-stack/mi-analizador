@@ -1,8 +1,6 @@
 import streamlit as st
-
 def p80(u6, temp):
     return round(0.80 * u6 + 0.20 * temp, 2)
-
 def resumen_equipo(tid, partidos):
     loc_gf, loc_gc, vis_gf, vis_gc, u6_tot, u6_1t, u6_2t = [], [], [], [], [], [], []
     for m in sorted(partidos or [], key=lambda x: x.get("utcDate", "")):
@@ -27,9 +25,11 @@ def resumen_equipo(tid, partidos):
             u6_2t.append(max((gh + ga) - g1, 0))
     avg = lambda arr: round(sum(arr) / len(arr), 2) if arr else 0.0
     return avg(loc_gf), avg(loc_gc), avg(vis_gf), avg(vis_gc), avg(u6_tot[-6:]), avg(u6_1t[-6:]), avg(u6_2t[-6:])
-
 def mostrar(bt, bc, ne, nr, fe, fr, eqs=None, fin=None, se=None, sr=None):
-    st.subheader("7. Goles altos (Mas de 2.5, Local/Visita, 1T/2T y radar)")
+    st.subheader("7. Goles (OVER Mas de 2.5 o UNDER Menos de 2.5)")
+    hay_api = bool(eqs and fin and se in eqs and sr in eqs)
+    if not hay_api:
+        st.warning("Carga primero la liga y equipos arriba para traer promedios reales.")
     if st.button("Buscar equipos goleadores en la liga cargada", use_container_width=True) and eqs and fin:
         ranking = []
         for nom, info in eqs.items():
@@ -42,8 +42,8 @@ def mostrar(bt, bc, ne, nr, fe, fr, eqs=None, fin=None, se=None, sr=None):
             st.write(f"- {nom}: indice 80/20 {ind} goles | anota mas de {donde} ({lgf} L / {vgf} V) | 1T {g1} / 2T {g2}")
     imp = st.selectbox("Importancia del partido", ["Normal", "Alta (pelea arriba/descenso)", "Final o vuelta abierta"], index=0)
     cond = st.radio("Condicion de tu equipo hoy", ["Local", "Visita"], horizontal=True)
-    d_eq = resumen_equipo(eqs[se]["id"], fin) if (eqs and fin and se in eqs) else (1.8, 1.3, 1.4, 1.5, 3.2, 0.8, 0.9)
-    d_ri = resumen_equipo(eqs[sr]["id"], fin) if (eqs and fin and sr in eqs) else (1.7, 1.4, 1.5, 1.6, 3.1, 0.7, 0.9)
+    d_eq = resumen_equipo(eqs[se]["id"], fin) if hay_api else (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    d_ri = resumen_equipo(eqs[sr]["id"], fin) if hay_api else (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     c1, c2 = st.columns(2)
     gfl = c1.number_input("GF/p local equipo", 0.0, value=d_eq[0], step=0.1)
     gcl = c2.number_input("GC/p local equipo", 0.0, value=d_eq[1], step=0.1)
@@ -60,27 +60,27 @@ def mostrar(bt, bc, ne, nr, fe, fr, eqs=None, fin=None, se=None, sr=None):
     u6e = u1.number_input("Goles totales/p ult. 6 equipo", 0.0, value=d_eq[4], step=0.1)
     u6r = u2.number_input("Goles totales/p ult. 6 rival", 0.0, value=d_ri[4], step=0.1)
     m1, m2 = st.columns(2)
-    g1t = m1.number_input("Goles/p 1T combinado", 0.0, value=round(d_eq[5] + d_ri[5], 2), step=0.1)
-    g2t = m2.number_input("Goles/p 2T combinado", 0.0, value=round(d_eq[6] + d_ri[6], 2), step=0.1)
-    co25 = st.number_input("Cuota Mas de 2.5 goles", 1.01, value=1.65, step=0.01, key="g_o25")
-    if st.button("Evaluar partido de muchos goles", use_container_width=True):
-        if ne <= 0 and nr <= 0:
-            st.error("DESCARTADO - Mas de 2.5 (faltan datos: pulsa Cargar estadisticas del partido)")
+    g1t = m1.number_input("Goles/p 1T combinado", 0.0, value=round((d_eq[5] + d_ri[5]) / 2.0, 2), step=0.1)
+    g2t = m2.number_input("Goles/p 2T combinado", 0.0, value=round((d_eq[6] + d_ri[6]) / 2.0, 2), step=0.1)
+    q1, q2 = st.columns(2)
+    co25 = q1.number_input("Cuota Mas de 2.5 goles", 1.01, value=1.65, step=0.01, key="g_o25")
+    cu25 = q2.number_input("Cuota Menos de 2.5 goles", 1.01, value=1.75, step=0.01, key="g_u25")
+    if st.button("Evaluar OVER o UNDER de goles", use_container_width=True):
+        if (ne <= 0 and nr <= 0) or (u6e <= 0 and u6r <= 0):
+            st.error("SIN DATOS REALES - Carga la liga arriba antes de evaluar.")
             return
         if bt > 4 or bc > 2:
-            st.error(f"DESCARTADO - Mas de 2.5 (BLOQUEADO por bajas: {bt} totales, {bc} clave)")
+            st.error(f"BLOQUEADO por bajas ({bt} totales, {bc} clave): no se recomienda linea de goles.")
             return
         ae, de = (gfl, gcl) if cond == "Local" else (gfv, gcv)
         ar, dr = (rgfv, rgcv) if cond == "Local" else (rgfl, rgcl)
         temp_esp = round((ae + dr + ar + de) / 2.0, 2)
         proy = round(p80((u6e + u6r) / 2.0, temp_esp) + (0.20 if imp != "Normal" else 0.0), 2)
-        pe, pr = p80(fe, ne), p80(fr, nr)
-        donde_e = "local" if gfl > gfv else ("visita" if gfv > gfl else "igual local/visita")
-        donde_r = "local" if rgfl > rgfv else ("visita" if rgfv > rgfl else "igual local/visita")
         ambos = min(ae, de, ar, dr) >= 1.0
-        st.caption(f"Indice 80/20: {pe} vs {pr} | Tu equipo anota mas de {donde_e} ({gfl} L / {gfv} V) | Rival: {donde_r} ({rgfl} L / {rgfv} V)")
         st.caption(f"Mitades -> 1T: {g1t} goles | 2T: {g2t} goles | Mitad con mas goles: {'2T' if g2t >= g1t else '1T'}")
         if proy >= 2.85 and ambos and co25 >= 1.45:
-            st.success(f"PASA - Mas de 2.5 goles (proyeccion 80/20: {proy}, ambos anotan y reciben, bajas OK, cuota {co25:.2f})")
+            st.success(f"PASA OVER - Mas de 2.5 goles (proyeccion 80/20: {proy}, ambos anotan y reciben, cuota {co25:.2f})")
+        elif proy <= 2.25 and cu25 >= 1.45:
+            st.success(f"PASA UNDER - Menos de 2.5 goles (proyeccion 80/20: {proy}, partido cerrado, cuota {cu25:.2f})")
         else:
-            st.error(f"DESCARTADO - Mas de 2.5 goles (proy. {proy}, ambos anotan y reciben: {ambos}, cuota {co25:.2f})")
+            st.warning(f"NEUTRO - Zona media de goles (proyeccion 80/20: {proy}, sin ventaja clara)")
