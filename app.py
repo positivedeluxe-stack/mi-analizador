@@ -202,7 +202,7 @@ if st.button("Analizar partido", type="primary", use_container_width=True):
         st.success(f"PASA - Empate o Menos de 3.5 (cuota {cx35:.2f} con Over 2.5 bajo en {co25:.2f})")
     else:
         st.error("DESCARTADO - Empate o Menos de 3.5 (requiere cuota minima 1.35 y Over 2.5 hasta 1.85)")
-        if not ok:
+    if not ok:
         st.error(f"DESCARTADO - {h_dest} {lhc:+d} (faltan datos: pulsa Cargar estadisticas del partido)")
     elif bt > 4 or bc > 2:
         st.error(f"DESCARTADO - {h_dest} {lhc:+d} (BLOQUEADO por bajas: {bt} totales, {bc} clave)")
