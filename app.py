@@ -149,11 +149,12 @@ lhc = h1.selectbox(
 )
 chc = h2.number_input(
     f"Cuota {h_dest} {lhc:+d}",
-    1.01,
-    value=1.55,
+    min_value=0.0,
+    value=0.0,
     step=0.01,
-    key=f"chc_{eq_a}_{eq_b}_{h_dest}",
+    key=f"chc_{eq_a}_{eq_b}_{h_dest}_{lhc}",
 )
+
 md = st.number_input(
     f"Maxima derrota en temporada de {h_dest} (goles)",
     0,
@@ -210,8 +211,11 @@ if st.button("Analizar partido", type="primary", use_container_width=True):
         st.warning(f"SIN VALOR TIPICO - {h_dest} sale arriba ({dif_h:+.2f}); revisa {h_dest} -1 o el +1 del otro equipo")
     elif lhc > 0 and (md >= lhc or rg):
         st.warning(f"RIESGO ALTO - En 1x2, {h_dest} {lhc:+d} pierde si cae por {lhc} o mas (peor derrota: {md})")
+        elif chc <= 1.0:
+        st.warning(f"FALTA CUOTA - Escribe la cuota real de {h_dest} {lhc:+d} desde tu casa")
     elif lhc < 0 and dif_h < abs(lhc) * 0.35:
         st.warning(f"EXIGENCIA ALTA - {h_dest} {lhc:+d} pide ganar por {abs(lhc) + 1}+ goles (dif 80/20: {dif_h:+.2f})")
+
     elif chc < 1.45:
         st.warning(f"CUOTA BAJA - {chc:.2f} deja poco margen para {h_dest} {lhc:+d}")
     else:
