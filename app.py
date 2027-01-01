@@ -157,3 +157,5 @@ if st.button("Analizar partido", type="primary", use_container_width=True):
         st.error("DESCARTADO - Tarjetas mas de 3 (revisa H2H mas de 3, minimo 1 amarilla c/u, cuota 1.19-1.25 y entreno OK)")
     eval_tiros("Tiros al arco", ste, s6e, str_, s6r, hsot, 8.0, 9.2, 9.0, 10.5, 8.5)
     eval_tiros("Remates totales", rte, r6e, rtr, r6r, hrt, 23.0, 27.0, 25.5, 29.5, 24.5)
+    import goles_altos
+goles_altos.mostrar(bt, bc, ne, nr, fe, fr, locals().get("eqs"), locals().get("fin"), locals().get("se"), locals().get("sr
