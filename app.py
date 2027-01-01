@@ -158,6 +158,7 @@ if st.button("Analizar partido", type="primary", use_container_width=True):
     eval_tiros("Tiros al arco", ste, s6e, str_, s6r, hsot, 8.0, 9.2, 9.0, 10.5, 8.5)
     eval_tiros("Remates totales", rte, r6e, rtr, r6r, hrt, 23.0, 27.0, 25.5, 29.5, 24.5)
 mod = __import__("goles_altos")
-mod.mostrar(bt, bc, ne, nr, fe, fr)
+g = globals()
+mod.mostrar(bt, bc, ne, nr, fe, fr, g.get("eqs"), g.get("fin"), g.get("se"), g.get("sr"))
 
 
