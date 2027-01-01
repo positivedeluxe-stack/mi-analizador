@@ -1,6 +1,3 @@
-import streamlit as st
-
-st.set_page_config(page_title="Mi Analizador", layout="centered")
 st.title("Mi Analizador de Partidos")
 
 nombre = st.text_input("Partido", value="Hull City vs Arsenal")
@@ -82,4 +79,4 @@ if st.button("Analizar partido", type="primary", use_container_width=True):
         equilibrio = (1 / cuota_tarj) * 100
         st.success(f"PASA — Tarjetas > 3 (acierto mínimo equilibrio: {equilibrio:.1f}%)")
     else:
-        st.error("DESCARTADO — Tarjetas > 3")
+        st.error("DESCARTADO — 
